@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QR Manager Pro - Desktop Optimized</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        
+        @media print {
+            .no-print { display: none !important; }
+            body { background: white !important; }
+            #qr-card-print { 
+                box-shadow: none !important; 
+                border: 1px solid #eee !important;
+                margin: 0 auto !important;
+                width: 450px !important;
+            }
+        }
+
+        #main-content.locked { filter: blur(15px); pointer-events: none; }
+        
+        #qr-card-print {
+            background: white;
+            border-radius: 40px;
+            padding: 40px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 450px;
+        }
+
+        .hide-scroll::-webkit-scrollbar { display: none; }
+    </style>
+</head>
+<body class="bg-[#f8fafc] min-h-screen">
+
+    <div id="login-overlay" class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/80 backdrop-blur-sm p-6">
+        <div class="bg-white w-full max-w-sm rounded-3xl shadow-2xl p-8 text-center">
+            <div class="bg-blue-600 w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-blue-200">
+                <i class="fas fa-shield-alt text-white text-2xl"></i>
+            </div>
+            <h2 class="text-2xl font-black text-slate-800 mb-6">Login Admin</h2>
+            <div class="space-y-4 text-left">
+                <input type="text" id="userLogin" placeholder="Username" class="w-full px-5 py-4 bg-slate-50 border border-slate-200 rounded-2xl outline-none focus:ring-2 focus:ring-blue-500 font-medium">
+                <input type="password" id="passLogin" placeholder="Password" class="w-full px-5 py-4 bg-slate-50 border border-slate-200 rounded-2xl outline-none focus:ring-2 focus:ring-blue-500 font-medium">
+                <button onclick="checkLogin()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-2xl shadow-lg active:scale-95 transition-all">Masuk</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="delete-modal" class="hidden fixed inset-0 z-[110] flex items-center justify-center p-6">
+        <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm"></div>
+        <div class="bg-white w-full max-w-sm rounded-[2.5rem] shadow-2xl p-8 relative z-10 animate-in zoom-in duration-300">
+            <div class="text-center">
+                <div class="bg-red-50 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6">
+                    <i class="fas fa-exclamation-triangle text-red-500 text-3xl"></i>
+                </div>
+                <h3 class="text-2xl font-black text-slate-800 mb-2">Hapus Data?</h3>
+                <p class="text-slate-500 font-medium mb-8">Tindakan ini akan menghapus file secara permanen.</p>
+                <div class="flex flex-col gap-3">
+                    <button id="confirm-delete-btn" class="w-full bg-red-500 hover:bg-red-600 text-white font-bold py-4 rounded-2xl transition-all shadow-lg shadow-red-100">Ya, Hapus Sekarang</button>
+                    <button onclick="closeDeleteModal()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold py-4 rounded-2xl transition-all">Batalkan</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="reject-modal" class="hidden fixed inset-0 z-[120] flex items-center justify-center p-6">
+        <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="closeRejectModal()"></div>
+        <div class="bg-white w-full max-w-sm rounded-[2.5rem] shadow-2xl p-8 relative z-10 animate-in zoom-in duration-300 border-4 border-orange-100">
+            <div class="text-center">
+                <div class="bg-orange-50 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6">
+                    <i class="fas fa-file-signature text-orange-500 text-3xl"></i>
+                </div>
+                <h3 class="text-2xl font-black text-slate-800 mb-2">Format Ditolak!</h3>
+                <p class="text-slate-500 font-medium mb-8 uppercase text-xs tracking-widest">Hanya diperbolehkan:<br><b class="text-slate-800 text-sm">PDF, PNG, atau JPG</b></p>
+                <button onclick="closeRejectModal()" class="w-full bg-slate-900 text-white font-bold py-4 rounded-2xl shadow-lg active:scale-95 transition-all uppercase tracking-widest text-sm">Saya Mengerti</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="main-content" class="locked">
+        <nav class="bg-white border-b sticky top-0 z-50 no-print">
+            <div class="max-w-[1600px] mx-auto px-6 h-20 flex justify-between items-center">
+                <div class="flex items-center space-x-3">
+                    <div class="bg-blue-600 p-2 rounded-xl shadow-md shadow-blue-100">
+                        <i class="fas fa-qrcode text-white text-xl"></i>
+                    </div>
+                    <span class="font-black text-xl text-slate-800 tracking-tight uppercase">Admin Dokumen Penting</span>
+                </div>
+                <button onclick="location.reload()" class="text-red-500 font-bold text-sm hover:bg-red-50 px-5 py-2 rounded-xl transition-all">LOG OUT</button>
+            </div>
+        </nav>
+
+        <main class="max-w-[1600px] mx-auto p-6 md:p-10">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+                
+                <div class="lg:col-span-5 space-y-8 lg:sticky lg:top-28">
+                    <div class="bg-white rounded-[2.5rem] p-8 border border-slate-200 shadow-sm no-print">
+                        <h3 class="font-black text-slate-800 mb-6 text-lg flex items-center italic">
+                            <i class="fas fa-plus-circle mr-3 text-blue-600"></i> BUAT QR BARU
+                        </h3>
+                        <div class="space-y-6">
+                            <div class="relative border-2 border-dashed border-slate-200 rounded-[2rem] p-12 text-center hover:bg-blue-50/50 transition-all cursor-pointer group">
+                                <input type="file" id="fileInput" accept=".pdf, .png, .jpg, .jpeg" class="absolute inset-0 opacity-0 cursor-pointer">
+                                <div id="file-info">
+                                    <i class="fas fa-cloud-upload-alt text-5xl text-slate-300 group-hover:text-blue-500 mb-4 transition-colors"></i>
+                                    <p class="text-sm font-bold text-slate-400 group-hover:text-blue-600 uppercase tracking-widest">Pilih PDF/PNG/JPG</p>
+                                </div>
+                            </div>
+                            <input type="text" id="docTitle" placeholder="Nama Dokumen" class="w-full px-6 py-5 bg-slate-50 border border-slate-200 rounded-2xl outline-none focus:ring-2 focus:ring-blue-500 font-bold text-lg">
+                            <button id="btnSave" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-black py-5 rounded-2xl shadow-xl shadow-blue-100 active:scale-95 transition-all uppercase tracking-[0.2em] text-sm">Generate Card</button>
+                        </div>
+                    </div>
+
+                    <div id="preview-section" class="hidden flex flex-col items-center animate-in fade-in zoom-in duration-500">
+                        <div id="qr-card-print">
+                            <div class="flex items-start text-left mb-8">
+                                <span class="text-[40px] font-black mr-3 text-black leading-none tracking-tighter">QR</span>
+                                <div class="mt-1">
+                                    <p class="text-[12px] font-medium leading-tight">QR Standar Perusahaan</p>
+                                    <p class="text-[14px] font-black text-black leading-none mt-1 uppercase">Dokumen Penting</p>
+                                </div>
+                            </div>
+                            <div class="mb-10 flex justify-center bg-white">
+                                <img id="qrResultImg" src="" class="w-35 h-35 object-contain">
+                            </div>
+                            <div class="mb-12 text-center">
+                                <h2 class="text-[20px] font-medium tracking-tight text-black leading-none uppercase">SCAN UNTUK MEMBUKA</h2>
+                                <h2 class="text-[14px] font-medium tracking-tight text-black leading-none" style="margin-top: 16px;">Bisa di lakukan di aplikasi :</h2>
+                                <h2 class="text-[14px] font-medium tracking-tight text-black leading-none" style="margin-top: 6px;">Dokumen Penting</h2>
+                            </div>
+                            <div class="text-left pt-8 border-t border-slate-100 space-y-1">
+                                <p class="text-sm font-medium tracking-tight text-black leading-none">Cetak oleh : <span id="tmp-ts" class="font-medium"></span></p>
+                                <p class="text-sm font-medium tracking-tight text-black leading-none" style="margin-top: 8px;">Version : 1.0</p>
+                            </div>
+                        </div>
+                        <button onclick="window.print()" class="mt-8 bg-slate-900 hover:bg-black text-white px-12 py-5 rounded-full font-black shadow-2xl active:scale-95 transition-all no-print flex items-center tracking-widest text-sm">
+                            <i class="fas fa-print mr-3"></i> CETAK KARTU
+                        </button>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-7 no-print">
+                    <div class="bg-white rounded-[2.5rem] border border-slate-200 shadow-sm overflow-hidden min-h-[600px]">
+                        <div class="p-8 border-b flex justify-between items-center bg-white sticky top-0 z-10">
+                            <h3 class="text-sm font-black text-slate-400 uppercase tracking-[0.3em] italic">Riwayat</h3>
+                            <span id="data-count" class="bg-blue-50 text-blue-600 text-xs font-black px-5 py-2 rounded-full border border-blue-100 uppercase tracking-widest">0 Dokumen</span>
+                        </div>
+                        <div class="overflow-x-auto hide-scroll">
+                            <table class="w-full text-left">
+                                <thead class="bg-slate-50/50 text-[11px] text-slate-400 font-bold uppercase tracking-widest">
+                                    <tr>
+                                        <th class="px-8 py-6 text-center">Preview QR</th>
+                                        <th class="px-8 py-6">Nama Dokumen</th>
+                                        <th class="px-8 py-6 text-right">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="data-table-body" class="divide-y divide-slate-50"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.17.1/firebase-app.js";
+        import { getDatabase, ref, push, set, onValue, remove } from "https://www.gstatic.com/firebasejs/9.17.1/firebase-database.js";
+        import { getStorage, ref as sRef, uploadBytesResumable, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/9.17.1/firebase-storage.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCMdkeIeIQToOSwO6zRj04rbAvZaI2A5KE",
+            authDomain: "play-integrity-2adpr7x4a8xhyex.firebaseapp.com",
+            databaseURL: "https://play-integrity-2adpr7x4a8xhyex-default-rtdb.firebaseio.com",
+            projectId: "play-integrity-2adpr7x4a8xhyex",
+            storageBucket: "play-integrity-2adpr7x4a8xhyex.firebasestorage.app",
+            messagingSenderId: "520643585460",
+            appId: "1:520643585460:web:5cbe22c0ddb7c8e7df3ee1"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+        const storage = getStorage(app);
+        const dbRef = ref(db, 'db_history_qr');
+
+        // Logic Modal Hapus & Tolak
+        let itemToDelete = null;
+
+        window.closeDeleteModal = () => {
+            itemToDelete = null;
+            document.getElementById('delete-modal').classList.add('hidden');
+        };
+
+        window.closeRejectModal = () => {
+            document.getElementById('reject-modal').classList.add('hidden');
+        };
+
+        window.deleteItem = (key, path) => {
+            itemToDelete = { key, path };
+            document.getElementById('delete-modal').classList.remove('hidden');
+        };
+
+        document.getElementById('confirm-delete-btn').addEventListener('click', async () => {
+            if (itemToDelete) {
+                const { key, path } = itemToDelete;
+                const btn = document.getElementById('confirm-delete-btn');
+                btn.disabled = true; btn.innerText = "MENGHAPUS...";
+                try { 
+                    if (path) await deleteObject(sRef(storage, path)); 
+                    await remove(ref(db, `db_history_qr/${key}`)); 
+                } catch (e) { 
+                    await remove(ref(db, `db_history_qr/${key}`)); 
+                }
+                btn.disabled = false; btn.innerText = "Ya, Hapus Sekarang";
+                window.closeDeleteModal();
+            }
+        });
+
+        // VALIDASI FILE SAAT DIPILIH
+        document.getElementById('fileInput').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const allowedExtensions = ['application/pdf', 'image/png', 'image/jpeg', 'image/jpg'];
+            
+            if (!allowedExtensions.includes(file.type)) {
+                // Tampilkan Modal Tolak
+                document.getElementById('reject-modal').classList.remove('hidden');
+                // Reset input file
+                e.target.value = "";
+                document.getElementById('file-info').innerHTML = `
+                    <i class="fas fa-exclamation-circle text-orange-400 text-5xl mb-4"></i>
+                    <p class="text-sm font-bold text-orange-600 uppercase tracking-widest">File Tidak Valid!</p>
+                `;
+                return;
+            }
+
+            // Jika valid, tampilkan nama file
+            document.getElementById('file-info').innerHTML = `
+                <i class="fas fa-file-alt text-blue-500 text-4xl mb-2"></i>
+                <p class="text-xs font-bold text-blue-600 truncate px-4 uppercase">${file.name}</p>
+            `;
+        });
+
+        window.checkLogin = () => {
+            if (document.getElementById('userLogin').value === "admin123" && document.getElementById('passLogin').value === "password123") {
+                document.getElementById('login-overlay').classList.add('hidden');
+                document.getElementById('main-content').classList.remove('locked');
+            } else {
+                alert("Login Gagal!");
+            }
+        };
+
+        window.viewCard = (title, ts, qrUrl) => {
+            document.getElementById('tmp-ts').innerText = ts;
+            document.getElementById('qrResultImg').src = qrUrl;
+            document.getElementById('preview-section').classList.remove('hidden');
+            window.scrollTo({ top: document.getElementById('preview-section').offsetTop - 100, behavior: 'smooth' });
+        };
+
+        document.getElementById('btnSave').addEventListener('click', async () => {
+    const file = document.getElementById('fileInput').files[0];
+    const title = document.getElementById('docTitle').value;
+    if (!file || !title) return alert("Lengkapi data!");
+    
+    const btn = document.getElementById('btnSave');
+    btn.disabled = true; btn.innerText = "UPLOADING...";
+    
+    try {
+        // PERUBAHAN DI SINI: Menghapus 'files/' agar langsung ke root
+        const path = `${Date.now()}_${file.name}`; 
+        
+        const storageRef = sRef(storage, path);
+        const uploadTask = uploadBytesResumable(storageRef, file);
+        
+        uploadTask.on('state_changed', null, (err) => {
+            alert(err.message);
+            btn.disabled = false;
+            btn.innerText = "GENERATE CARD";
+        }, async () => {
+            const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+            const qrUrl = `https://quickchart.io/qr?text=${encodeURIComponent(downloadURL)}&size=350&margin=1`;
+            const ts = `${new Date().getFullYear()}${Math.floor(10000000 + Math.random() * 90000000)}`;
+            
+            const newRef = push(dbRef);
+            await set(newRef, { 
+                key: newRef.key, 
+                nama_file: title, 
+                link: downloadURL, 
+                "link-qr": qrUrl, 
+                tanggal_publish: ts, 
+                storage_path: path 
+            });
+            
+            window.viewCard(title, ts, qrUrl);
+            btn.disabled = false; btn.innerText = "GENERATE CARD";
+            document.getElementById('fileInput').value = ""; 
+            document.getElementById('docTitle').value = "";
+            document.getElementById('file-info').innerHTML = `<i class="fas fa-cloud-upload-alt text-5xl text-slate-300 mb-4"></i><p class="text-sm font-bold text-slate-400 uppercase tracking-widest">Pilih Dokumen Anda</p>`;
+        });
+    } catch (e) { 
+        alert(e.message); 
+        btn.disabled = false; 
+        btn.innerText = "GENERATE CARD";
+    }
+});
+
+        onValue(dbRef, (snap) => {
+            const tbody = document.getElementById('data-table-body');
+            tbody.innerHTML = ""; let items = [];
+            snap.forEach(child => { items.push(child.val()); });
+            items.reverse().forEach(data => {
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-50/80 transition-all group">
+                        <td class="px-8 py-6 text-center">
+                            <img src="${data['link-qr']}" onclick="window.viewCard('${data.nama_file}', '${data.tanggal_publish}', '${data['link-qr']}')" 
+                                 class="w-16 h-16 mx-auto rounded-2xl border-2 border-white shadow-md cursor-pointer hover:scale-110 transition-all bg-white p-1">
+                        </td>
+                        <td class="px-8 py-6">
+                            <div class="font-black text-slate-800 text-lg uppercase tracking-tight">${data.nama_file}</div>
+                            <div class="text-[11px] text-slate-400 font-mono mt-1">Ref ID: ${data.tanggal_publish}</div>
+                        </td>
+                        <td class="px-8 py-6 text-right">
+                            <button onclick="window.deleteItem('${data.key}', '${data.storage_path}')" class="text-slate-300 hover:text-red-500 w-10 h-10 rounded-xl transition-all"><i class="fas fa-trash-alt"></i></button>
+                        </td>
+                    </tr>
+                `;
+            });
+            document.getElementById('data-count').innerText = `${items.length} DOKUMEN`;
+        });
+    </script>
+</body>
+</html>
